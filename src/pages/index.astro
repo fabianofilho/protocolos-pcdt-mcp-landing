@@ -1,26 +1,74 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import Hero from "../components/Hero.astro";
-import Disclaimer from "../components/Disclaimer.astro";
-import Problema from "../components/Problema.astro";
-import ComoFunciona from "../components/ComoFunciona.astro";
-import Tools from "../components/Tools.astro";
-import ComoRodar from "../components/ComoRodar.astro";
-import Footer from "../components/Footer.astro";
+import Pagina from "../components/Pagina.astro";
+import Exemplo from "../components/Exemplo.astro";
+import { GITHUB_URL, LICENSE, PROJECT } from "../consts";
+const conteudo = {
+  title: "PCDTs no Claude: protocolos do Ministério da Saúde | IA.med",
+  description: "Consulte os PCDTs vigentes do Ministério da Saúde e veja o trecho que responde ao seu caso, com a citação literal conferida e o link do PDF oficial. Código aberto, roda no seu computador.",
+  nome: "PCDTs do Ministério da Saúde",
+  h1: "O trecho do protocolo <em>que responde</em> ao caso.",
+  resumo: "Consulta os PCDTs vigentes e recorta a parte que interessa ao contexto que você descreve. Vem com a citação literal, conferida no documento, e o link do PDF oficial.",
+  apoio: "Para instalar no computador, com um modelo de linguagem local. Não há conector pronto para usar no Claude.",
+  botao: { texto: "Como instalar", href: "#tecnico" }, github: GITHUB_URL,
+  perguntas: { titulo: "O que dá <em>para pedir.</em>", itens: [
+    { titulo: "Qual é o protocolo?", texto: "Acha o PCDT pelo nome da doença ou pela sigla, como HAS, DPOC e DM2, com a portaria, a data e o PDF.", exemplo: "Qual é o PCDT vigente de asma?" },
+    { titulo: "O que ele diz para este caso?", texto: "Recorta a conduta para o contexto e mostra a frase do protocolo que a sustenta.", exemplo: "O que o protocolo de acidentes ofídicos diz para picada de jararaca?" },
+    { titulo: "E os estudos?", texto: "Busca no PubMed, na hora, os artigos mais relevantes para um termo. Em inglês funciona melhor.", exemplo: "Busque ensaios de metformina em diabetes tipo 2." },
+  ] },
+  leitura: { titulo: "A citação confere, <em>o raciocínio não.</em>", itens: [
+    { t: "Citação certa, conclusão errada", d: "Num teste com picada de cascavel, o modelo citou uma frase real do protocolo e mesmo assim chamou o caso de botrópico, quando cascavel é crotálico. É a limitação mais importante." },
+    { t: "O modelo não lê o protocolo inteiro", d: "Alguns passam de 200 mil caracteres. O recorte segue as palavras do seu contexto e pode deixar de fora a parte que importa." },
+    { t: "A cópia pode estar defasada", d: "Os protocolos são revisados. Confirme a vigência no portal da Conitec." },
+    { t: "Só citar o termo não basta", d: "Se nenhum protocolo tem aquele nome, a busca traz os que mencionam a palavra e avisa. Muitas vezes não é o da condição." },
+  ] },
+  faq: [
+    { p: "Serve para decidir a conduta?", r: "Não. O resumo é uma ajuda de leitura, gerada por um modelo de linguagem, que pode errar. Não passou por validação clínica e não é dispositivo médico. Para conduta, leia o protocolo completo." },
+    { p: "É do Ministério da Saúde?", r: "Não. O projeto lê o que a Conitec publica e guarda uma cópia no seu computador." },
+    { p: "Os dados do caso saem do meu computador?", r: "Com o modelo na sua máquina, o contexto clínico fica nela. Se você apontar para um modelo de fora, o texto vai junto. A busca no PubMed envia o termo pesquisado. Não inclua dados que identifiquem o paciente." },
+    { p: "Quantos protocolos tem?", r: "Eram 132 em 12/10/2026, todos com texto completo. A sua base se completa aos poucos, com 20 PDFs por coleta." },
+  ],
+  tecnico: { titulo: "Código aberto, <em>na sua máquina.</em>", desc: `<code>${PROJECT}</code> (antes protocolos-pcdt-mcp), licença ${LICENSE}. <a class="passo-link" href="${GITHUB_URL}" target="_blank" rel="noopener">Ver no GitHub</a>`, blocos: [
+    { titulo: "Instalar no computador", partes: [
+      { p: "Precisa de Python 3.12+, uv, cerca de 1 GB de disco e um modelo local com API compatível com a da OpenAI (llama.cpp, Ollama ou LM Studio)." },
+      { code: `git clone ${GITHUB_URL}.git
+cd galeno-mcp
+uv sync
+cp .env.example .env                # aponte para o seu LLM local
 
-const title = "protocolos-pcdt-mcp: os PCDTs do Ministério da Saúde para agentes locais";
-const description =
-  "Servidor MCP open source que consulta os PCDTs vigentes do Ministério da Saúde/Conitec e resume a conduta para um contexto clínico, com LLM local e citação literal conferida. Um projeto IA.med.";
+uv run pcdt-cli llm                 # confirma que o LLM responde
+uv run pcdt-cli sync --max-pdfs 5   # teste rápido
+uv run pcdt-cli sync --publicar     # coleta (20 PDFs por execução)` },
+      { p: "Para ligar ao Claude Code, com caminhos absolutos:" },
+      { code: `claude mcp add galeno --scope user \\
+  -e DUCKDB_PATH=/caminho/para/galeno-mcp/data/pcdt.duckdb \\
+  -e QWEN_ENDPOINT=http://127.0.0.1:8080/v1 \\
+  -e QWEN_MODEL=local-model \\
+  -- uv --directory /caminho/para/galeno-mcp run galeno-mcp` },
+    ] },
+    { titulo: "Atualizar todo dia", partes: [
+      { p: "O repositório traz um timer systemd que roda às 02:40, com até 30 minutos de atraso aleatório. Ele supõe o clone em <code>~/galeno-mcp</code>." },
+      { code: `mkdir -p ~/.config/systemd/user
+cp deploy/systemd/galeno-sync.service deploy/systemd/galeno-sync.timer \\
+  ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now galeno-sync.timer` },
+    ] },
+    { titulo: "Ferramentas e limites conhecidos", partes: [
+      { code: `buscar_pcdt(doenca_ou_condicao: str, limite=10)
+resumir_conduta(pcdt_id: str, contexto_clinico: str)
+buscar_literatura(termo: str, limite=10)   # PubMed`, lang: "python" },
+      { p: "<code>citacao_confere</code> diz se a citação existe inteira e contígua no protocolo, e <code>fracao_citacao_verificada</code>, quanto dela existe. Fração alta com <code>citacao_confere: false</code> é o caso mais traiçoeiro: parece legítimo e não é." },
+      { p: "As seções são reconhecidas por heurística: sem títulos claros, a lista vem vazia. <code>status: null</code> não quer dizer que o protocolo não está aprovado. No modo conector (HTTP), <code>resumir_conduta</code> não gera resumo: devolve o link do PDF e um aviso." },
+    ] },
+  ] },
+  rodape: "Não é fonte oficial do Ministério da Saúde nem da Conitec, e não substitui o protocolo completo nem o julgamento clínico. Ferramenta de pesquisa, não é dispositivo médico.",
+} as const;
+// Saída real de resumir_conduta, rodada em 24/09/2026 com um Qwen 9B local.
+const linhas = [
+  { r: "Protocolo", v: "Acidentes Ofídicos" },
+  { r: "Resumo gerado pelo modelo", v: "É necessário utilizar a soroterapia antiveneno específica, correspondente ao tipo de envenenamento." },
+  { r: "Citação literal", v: "\"Para o tratamento de acidentes envolvendo essas serpentes, é necessário utilizar a soroterapia antiveneno específica, correspondente ao tipo de envenenamento\"" },
+  { r: "A citação existe no documento?", v: "Sim, inteira" },
+];
 ---
-
-<Layout title={title} description={description}>
-  <main>
-    <Hero />
-    <Disclaimer />
-    <Problema />
-    <ComoFunciona />
-    <Tools />
-    <ComoRodar />
-  </main>
-  <Footer />
-</Layout>
+<Pagina {...conteudo as any}><Exemplo slot="exemplo" pergunta="Paciente picado por jararaca" data="Resposta de 24/09/2026" titulo="Conduta no protocolo" linhas={linhas} pe="Saída real, abreviada. A resposta traz também o link do PDF." /></Pagina>

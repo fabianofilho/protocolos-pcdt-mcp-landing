@@ -1,7 +1,7 @@
 # protocolos-pcdt-mcp-landing
 
 Landing page do
-[`protocolos-pcdt-mcp`](https://github.com/fabianofilho/protocolos-pcdt-mcp), um
+[`protocolos-pcdt-mcp`](https://github.com/fabianofilho/galeno-mcp), um
 servidor MCP que consulta os PCDTs vigentes do Ministério da Saúde/Conitec e
 resume a conduta para um contexto clínico, com um LLM local. Um projeto
 [IA.med](https://iamed.cc), da família de sete MCPs da IA.med (cinco de código aberto).
@@ -11,7 +11,8 @@ Página estática, sem backend e sem coleta de dados de visitante.
 ## Stack
 
 - [Astro](https://astro.build) (saída estática)
-- [Tailwind CSS](https://tailwindcss.com) via `@astrojs/tailwind`
+- CSS puro em `src/styles/global.css`, copiado do estilo de iamed.cc/mcps
+- `src/components/Pagina.astro` é a mesma peça em todas as landings da família; o conteúdo mora em `src/pages/index.astro`
 - Realce de código com Shiki (build-time)
 - JavaScript mínimo (apenas o botão de copiar código)
 
